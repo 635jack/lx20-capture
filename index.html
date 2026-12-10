@@ -233,7 +233,10 @@ const ST = [
   fr:["Batterie, compression moyenne","EXPAND sur Off, COMPRESS 6, ATTACK 1, RELEASE .5. Une vraie boucle de batterie, pour l'écoute."],
   en:["Drums, medium compression","EXPAND Off, COMPRESS 6, ATTACK 1, RELEASE .5. A real drum loop, for listening tests."]},
  {id:"music_c10", set:{...base,COMPRESS:"10",ATTACK:".1",RELEASE:".2"}, parts:[["chirp"],["loop",3]],
-  fr:["Batterie écrasée","COMPRESS 10, ATTACK .1, RELEASE .2. Dernière étape !"], en:["Squashed drums","COMPRESS 10, ATTACK .1, RELEASE .2. Last step!"]},
+  fr:["Batterie écrasée","COMPRESS 10, ATTACK .1, RELEASE .2."], en:["Squashed drums","COMPRESS 10, ATTACK .1, RELEASE .2."]},
+ {id:"music_suck", set:{...base,COMPRESS:"10",ATTACK:"5",RELEASE:".1"}, parts:[["chirp"],["loop",3]],
+  fr:["Le « sucking » de Dummy","COMPRESS 10, ATTACK 5 (lent), RELEASE .1 (rapide) : le réglage qui fait « aspirer » la batterie. Dernière étape !"],
+  en:["The Dummy \"sucking\" sound","COMPRESS 10, ATTACK 5 (slow), RELEASE .1 (fast): the setting that makes drums \"suck\". Last step!"]},
 ];
 
 // ---------------------------------------------------------------- state
@@ -311,8 +314,8 @@ async function allow(){
 async function openAudio(){
   if(stream) stream.getTracks().forEach(tr=>tr.stop());
   if(!ctx){ctx=new AudioContext({latencyHint:"interactive"});
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:"application/javascript"})));
-    const r=await fetch("drumloop.wav"); loopBuf=await ctx.decodeAudioData(await r.arrayBuffer());}
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:"application/javascript"})));}
+  if(!loopBuf){const r=await fetch("drumloop.wav"); loopBuf=await ctx.decodeAudioData(await r.arrayBuffer());}
   const outId=$("sel-out").value; if(outId && ctx.setSinkId){try{await ctx.setSinkId(outId)}catch(e){}}
   stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:$("sel-in").value},echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}}});
   if(src) src.disconnect();
