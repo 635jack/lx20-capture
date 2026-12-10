@@ -225,10 +225,16 @@ const ST = [
  {id:"rel_5", set:{...base,COMPRESS:"8",ATTACK:"1",RELEASE:"5"}, parts:[["chirp"],["bursts",1000,-20,5,.4,8,2]],
   fr:["Release la plus lente","RELEASE sur 5. C'est l'étape la plus longue."], en:["Slowest release","RELEASE on 5. This is the longest step."]},
  {id:"exp_m20", set:{...base,EXPAND:"-20"}, parts:[["chirp"],["steps",1000,6,-60,-2,.25],["bursts",1000,-50,-10,.4,1.2,3]],
+  q:{key:"expandClick",
+     fr:["En tournant EXPAND tout à gauche jusqu'à « Off », est-ce que tu sens un cran ou un petit clic (interrupteur) au bout de la course ?","Oui, un clic à Off","Non, pas de clic","Je ne sais pas"],
+     en:["When you turn EXPAND fully anticlockwise to \"Off\", do you feel a detent or hear a small click (a switch) at the end of travel?","Yes, a click at Off","No click","Not sure"]},
   fr:["Expandeur à -20","COMPRESS 0, EXPAND sur -20, ATTACK 1, RELEASE .5. Niveau qui descend : seuil et profondeur de l'expandeur."],
   en:["Expander at -20","COMPRESS 0, EXPAND on -20, ATTACK 1, RELEASE .5. Falling level: expander threshold and depth."]},
  {id:"exp_0", set:{...base,EXPAND:"0"}, parts:[["chirp"],["steps",1000,6,-60,-2,.25],["bursts",1000,-50,-10,.4,1.2,3]],
   fr:["Expandeur à 0","EXPAND sur 0."], en:["Expander at 0","EXPAND on 0."]},
+ {id:"exp_link", set:{...base,EXPAND:"-20",link:true}, parts:[["chirp"],["steps",1000,6,-60,-2,.25],["bursts",1000,-50,-10,.4,1.2,3]],
+  fr:["Expandeur en LINK","Comme l'étape « Expandeur à -20 », mais enfonce STEREO LINK. Rien de branché sur l'entrée du canal 2 ; règle aussi l'EXPAND du canal 2 sur -20 (canal 2 sur NORM, pas en MUTE). On regarde si le LINK agit sur l'expandeur. Pense à ressortir le LINK après."],
+  en:["Expander with LINK","Same as \"Expander at -20\", but press STEREO LINK in. Nothing plugged into channel 2's input; also set channel 2's EXPAND to -20 (channel 2 on NORM, not MUTE). This shows whether LINK acts on the expander. Release LINK afterwards."]},
  {id:"music_c6", set:{...base,COMPRESS:"6"}, parts:[["chirp"],["loop",3]],
   fr:["Batterie, compression moyenne","EXPAND sur Off, COMPRESS 6, ATTACK 1, RELEASE .5. Une vraie boucle de batterie, pour l'écoute."],
   en:["Drums, medium compression","EXPAND Off, COMPRESS 6, ATTACK 1, RELEASE .5. A real drum loop, for listening tests."]},
@@ -241,6 +247,7 @@ const ST = [
 
 // ---------------------------------------------------------------- state
 let ctx=null, stream=null, rec=null, src=null, loopBuf=null, cur=0, running=false, calNode=null, ledLevel=1;
+const answers = {};                         // free questions asked along the steps (key -> option index)
 const results = {};                         // id -> {stim, rec, offset, peak, corr, ok, timeline}
 const $ = id => document.getElementById(id);
 
@@ -391,7 +398,8 @@ function wav24(L_, R_, sr){const n=Math.max(L_.length,R_.length), buf=new ArrayB
 async function makeZip(){
   $("zip-msg").textContent=t("zipping"); const z=new JSZip(), meta={tool:"kejaudio-lx20-capture v1",refDbfs:REF_DBFS,who:$("who").value,ua:navigator.userAgent,
     out:$("sel-out").selectedOptions[0]?.textContent||"",in:$("sel-in").selectedOptions[0]?.textContent||"",inChannel:+$("sel-ch").value+1,
-    calibrationLeds:T.en.levels[results.cal?.led??1], steps:{}};
+    calibrationLeds:T.en.levels[results.cal?.led??1], answers:{}, steps:{}};
+  for(const st of ST) if(st.q && st.q.key in answers) meta.answers[st.q.key]=st.q.en[1+answers[st.q.key]];
   for(const st of ST){const r=results[st.id]; if(!r||st.cal) continue;
     meta.steps[st.id]={settings:st.set,sr:r.sr,offset:r.offset,corr:r.corr,peakDb:r.peakDb,status:r.status,at:r.at,timeline:r.tl};
     z.file(`${st.id}.wav`, wav24(r.stim,r.rec,r.sr));}
@@ -423,10 +431,13 @@ function render(){
   const st=ST[cur], prev=cur>0?ST[cur-1].set:null;
   $("step-tag").textContent=`${t("step")} ${cur+1} ${t("of")} ${ST.length}`;
   $("step-title").textContent=st[L][0]; $("step-desc").textContent=st[L][1];
-  $("switches").innerHTML=`<span>BYPASS / NORM : <b>${st.set.mode}</b></span><span>STEREO / LINK : <b>STEREO</b></span><span>MUTE : <b>OFF</b></span>`;
+  $("switches").innerHTML=`<span>BYPASS / NORM : <b>${st.set.mode}</b></span><span>STEREO / LINK : <b>${st.set.link?"LINK":"STEREO"}</b></span><span>MUTE : <b>OFF</b></span>`;
   $("knobs").innerHTML=["EXPAND","COMPRESS","ATTACK","RELEASE","OUTPUT"].map(n=>knob(n,st.set[n],prev&&prev[n]!==st.set[n])).join("");
   if(st.cal){ $("step-extra").innerHTML=`<label for="led">${t("ledQ")}</label><select id="led" style="max-width:420px">${t("levels").map((x,i)=>`<option value="${i}" ${i===ledLevel?'selected':''}>${x}</option>`).join("")}</select>`;
-    $("led").onchange=e=>ledLevel=+e.target.value; } else $("step-extra").innerHTML="";
+    $("led").onchange=e=>ledLevel=+e.target.value; }
+  else if(st.q){ const q=st.q[L]; $("step-extra").innerHTML=`<label for="q">${q[0]}</label><select id="q" style="max-width:420px"><option value="">—</option>${q.slice(1).map((x,i)=>`<option value="${i}" ${answers[st.q.key]===i?'selected':''}>${x}</option>`).join("")}</select>`;
+    $("q").onchange=e=>{ if(e.target.value==="") delete answers[st.q.key]; else answers[st.q.key]=+e.target.value; }; }
+  else $("step-extra").innerHTML="";
   const r=results[st.id];
   $("btn-run").textContent= st.cal ? (calNode?t("calStop"):t("calTone")) : (r?t("redo"):t("run"));
   $("btn-run").disabled=!ctx||running;
